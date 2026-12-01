@@ -1,147 +1,252 @@
-# FieldSignal
-### Measuring survey selection bias with propensity weighting and machine learning
+### An Applied Machine Learning Study of Survey Selection Bias and Population-Level Prediction
 
-FieldSignal is an end-to-end applied machine learning experiment that studies how survey non-response can distort population-level prediction. It builds a reproducible semi-synthetic farmer-survey population from public agricultural covariates, estimates response propensities, constructs stabilized inverse probability weights (IPW), and compares weighted and unweighted predictive models.
+This project investigates how survey non-response introduces selection bias into predictive modeling and whether inverse probability weighting (IPW) can improve the representation of an underlying population.
 
-The central question is not simply whether a model can predict adoption willingness. It is whether models trained on survey respondents represent the wider target population when response is selective.
+The project builds a semi-synthetic agricultural survey population, estimates survey response propensities, constructs stabilized IPW weights, and evaluates weighted versus unweighted machine learning models.
 
-> **Scope:** This is a simulation study, not a deployed agricultural recommendation system or an analysis of real farmer survey responses. Farmer attributes, response indicators, adoption outcomes, and qualitative feedback are simulated.
+Rather than optimizing predictive performance alone, this project examines an important statistical learning question:
 
-## Results at a glance
+**Can a model trained on survey respondents generalize to the wider population when participation is selective?**
 
-The checked-in experiment artifacts report the following results for the default random seed and five-fold evaluation:
+> **Project scope:** This is a reproducible semi-synthetic simulation study. Agricultural source covariates are obtained from a public dataset; farmer characteristics, survey responses, adoption outcomes, and qualitative feedback are simulated.
 
-| Diagnostic | Result |
+---
+
+## Key Results
+
+The saved experiment produced the following results:
+
+| Evaluation | Result |
 |---|---:|
-| Simulated population response rate | 32.2% |
-| Respondents used for weighting | 708 |
-| Effective sample size after trimming | 571 |
-| Effective sample size / respondent count | 0.806 |
-| Maximum absolute standardized mean difference, before IPW | 0.503 |
-| Maximum absolute standardized mean difference, after IPW | 0.096 |
+| Simulated survey response rate | 32.18% |
+| Number of respondents | 708 |
+| Effective sample size after IPW | 570.99 |
+| ESS / respondent count | 80.65% |
+| Maximum absolute SMD before IPW | 0.503 |
+| Maximum absolute SMD after IPW | 0.096 |
 
-IPW reduced the maximum absolute standardized mean difference across the modeled response covariates from **0.503 to 0.096** in this run, indicating improved measured covariate balance.
+**An approximately 80.9% reduction in maximum absolute standardized mean difference** was achieved through inverse probability weighting.
 
-Predictive performance did **not** improve uniformly with IPW. For example, in the simulated oracle-population evaluation, logistic regression ROC AUC was 0.7189 for the IPW model and 0.7189 for the unweighted model. The result is useful: better balance on observed covariates does not automatically guarantee better predictive performance on every metric or model family.
+However, improved covariate balance did not consistently translate into improved predictive performance. This distinction is an important finding of the experiment.
 
-These figures are outputs from the included run artifacts, not universal performance guarantees. Re-running with a different seed or dependency versions may produce different results.
+See [RESULTS.md](RESULTS.md) for the complete cross-validation metrics, weighting diagnostics, and interpretation.
 
-## Detailed experimental results
+## Technology Stack
 
-The checked-in run includes cross-validated model comparisons and weighting diagnostics. See **[RESULTS.md](RESULTS.md)** for the full metric tables, interpretation, and simulation-specific caveats.
+| Category | Technologies |
+|---|---|
+| Language | Python 3.10+ |
+| Machine Learning | scikit-learn |
+| Data Processing | NumPy, pandas, SciPy |
+| Feature Engineering | TF-IDF, Truncated SVD |
+| Modeling | Logistic Regression, Random Forest, MLP |
+| Statistical Methods | Propensity Scores, IPW, SMD, ESS |
+| Visualization | Matplotlib |
+| Experimentation | JupyterLab |
+| Testing | pytest |
+| Code Quality | Ruff |
+| Packaging | setuptools, pip |
 
-## What the project does
+## Project Architecture
 
-1. **Loads public agricultural covariates.** Uses the `N`, `P`, `K`, `ph`, and `rainfall` columns from the Crop Recommendation dataset hosted by the Harvestify repository.
-2. **Creates a semi-synthetic population.** Simulates farm size, education, trust, adoption willingness, response propensity, survey response, and respondent-only qualitative feedback.
-3. **Introduces selection through non-response.** The simulated response mechanism is missing at random (MAR) by construction: response depends on observed auxiliary covariates.
-4. **Estimates response propensities.** Uses a calibrated random forest with out-of-fold predictions to estimate each population member's probability of responding.
-5. **Constructs stabilized IPW weights.** Stabilizes respondent weights, clips propensity estimates to avoid numerical extremes, and trims weight tails.
-6. **Checks weighting diagnostics.** Reports standardized mean differences (SMDs), effective sample size (ESS), response rates, and propensity/weight ranges.
-7. **Compares predictive models.** Evaluates a dummy baseline, logistic regression, and a multilayer perceptron (MLP), each with and without IPW training weights.
-8. **Evaluates beyond the respondent sample.** Uses simulated nonrespondent outcomes only for an explicitly labeled oracle benchmark; these labels are never used to train the models.
-9. **Saves reproducible outputs.** Exports fold-level metrics, summary metrics, weights, diagnostics, and calibration/weight-distribution plots.
+The experiment follows an end-to-end machine learning workflow:
+
+1. **Data acquisition:** Load agricultural covariates from a public crop recommendation dataset.
+2. **Population simulation:** Generate synthetic farmer characteristics, adoption outcomes, survey response indicators, and qualitative feedback.
+3. **Selection modeling:** Simulate non-response based on observed auxiliary covariates.
+4. **Propensity estimation:** Estimate response probabilities using calibrated Random Forest models and stratified cross-fitting.
+5. **Weight construction:** Calculate stabilized inverse probability weights, bound propensity estimates, and trim extreme weights.
+6. **Diagnostic evaluation:** Measure standardized mean differences, effective sample size, and propensity and weight distributions.
+7. **Predictive modeling:** Train and compare Logistic Regression and Multilayer Perceptron classifiers with and without IPW training weights.
+8. **Model evaluation:** Compare performance using stratified five-fold cross-validation across weighted respondent and simulated oracle population evaluation domains.
 
 ## Methodology
 
-### Population and response simulation
+### 1. Semi-Synthetic Population Generation
 
-The source dataset supplies agronomic variables. Additional farmer and survey variables and both outcome and response processes are generated synthetically. The response indicator is sampled from a probability model based on observed auxiliary covariates, creating a controlled MAR selection mechanism.
+The project uses agricultural features from the public Crop Recommendation dataset:
 
-### Propensity estimation and weighting
+- Nitrogen (N)
+- Phosphorus (P)
+- Potassium (K)
+- Soil pH
+- Rainfall
 
-A calibrated random forest estimates \(P(R=1 \mid X)\), where \(R\) denotes survey response and \(X\) contains the auxiliary response covariates. The model uses stratified cross-fitting so each estimated propensity is generated out of fold.
+Additional farmer and survey characteristics are generated synthetically, including farm size, education level, trust scores, adoption willingness, and qualitative feedback.
 
-For respondents, the stabilized weight is:
+The response mechanism is simulated under a Missing At Random (MAR) assumption based on observed auxiliary covariates.
 
-\[
-w_i = \frac{P(R=1)}{\widehat{P}(R_i=1 \mid X_i)}
-\]
+### 2. Propensity Score Estimation
 
-Estimated propensities are bounded, and the resulting weights are trimmed at configurable quantiles. The project reports ESS and pre/post-weighting SMDs so the impact and trade-offs of weighting can be inspected rather than assumed.
+A calibrated Random Forest estimates the probability of survey participation:
 
-### Predictive evaluation
+`P(Response = 1 | X)`
 
-The model pipelines perform numeric imputation/scaling and text cleaning, TF-IDF vectorization, dimensionality reduction, and classification. Preprocessing is fit inside each training fold to avoid fitting transformations on held-out rows.
+Stratified five-fold cross-fitting generates out-of-fold propensity estimates to reduce overly optimistic in-sample predictions.
 
-Two evaluation domains are reported:
+### 3. Inverse Probability Weighting
 
-- **Weighted respondents:** held-out respondents are evaluated with their IPW weights.
-- **Oracle population fold:** the held-out respondent fold is combined with all simulated nonrespondents. This is possible only because the simulation exposes outcomes that would be unknown in a real survey. It is a simulation benchmark, not a deployable evaluation procedure.
+Stabilized inverse probability weights are calculated for survey respondents:
 
-## Project structure
+`Weight = P(Response = 1) / P(Response = 1 | X)`
+
+Propensity estimates are bounded, and extreme weights are trimmed to reduce variance.
+
+Weighting effectiveness is assessed using:
+
+- Standardized Mean Differences (SMD)
+- Effective Sample Size (ESS)
+- Propensity score distributions
+- Weight distributions
+
+### 4. Feature Engineering and Model Development
+
+The predictive pipeline combines numerical and text-based features.
+
+**Numerical preprocessing:**
+- Median imputation
+- Standard scaling
+
+**Text preprocessing:**
+- Missing text handling
+- TF-IDF vectorization
+- Truncated Singular Value Decomposition
+- Standard scaling
+
+The project evaluates:
+
+- Dummy Classifier baseline
+- Logistic Regression
+- Multilayer Perceptron (MLP)
+
+Preprocessing is fitted within each training fold to prevent information leakage from held-out observations.
+
+### 5. Model Evaluation
+
+Models are evaluated using five-fold stratified cross-validation.
+
+Evaluation metrics include:
+
+- ROC-AUC
+- PR-AUC
+- F1 Score
+- Precision
+- Recall
+- Brier Score
+- Log Loss
+
+Two evaluation domains are considered:
+
+**Weighted Respondents:** Evaluates held-out respondents using their IPW evaluation weights.
+
+**Oracle Population Evaluation:** Combines held-out respondents with simulated nonrespondents. This provides a population-level benchmark possible only because the simulation exposes outcomes that would otherwise be unknown.
+
+---
+
+## Repository Structure
 
 ```text
-fieldsignal/
-├── README.md
-├── LICENSE
-├── pyproject.toml
-├── requirements.txt
-├── src/
-│   └── fieldsignal/
-│       ├── config.py
-│       ├── data_simulation.py
-│       ├── evaluate.py
-│       ├── pipeline.py
-│       ├── propensity.py
-│       └── train.py
-├── tests/
-├── notebooks/
-│   ├── 01_exploratory_analysis.ipynb
-│   └── 02_experiment_analysis.ipynb
+agriml-applied-ml/
+│
 ├── artifacts/
 │   ├── cv_metrics_summary.csv
 │   ├── diagnostics.json
 │   ├── diagnostic_plots.png
 │   ├── fold_metrics.csv
 │   └── ipw_weights.csv
+│
 ├── data/
-│   └── raw/                 # downloaded and cached on first run
-└── reports/
+│   ├── raw/
+│   └── processed/
+│
+├── notebooks/
+│   ├── 01_exploratory_analysis.ipynb
+│   └── 02_experiment_analysis.ipynb
+│
+├── reports/
+│   └── figures/
+│
+├── src/
+│   └── fieldsignal/
+│       ├── __init__.py
+│       ├── config.py
+│       ├── data_simulation.py
+│       ├── evaluate.py
+│       ├── pipeline.py
+│       ├── propensity.py
+│       └── train.py
+│
+├── tests/
+│   ├── conftest.py
+│   ├── test_data_simulation.py
+│   ├── test_pipeline.py
+│   └── test_propensity.py
+│
+├── .gitignore
+├── LICENSE
+├── pyproject.toml
+├── requirements.txt
+├── README.md
+└── RESULTS.md
 ```
 
-## Setup
+## Installation and Setup
 
-Python 3.10 or newer is required. On Ubuntu/Linux:
+### Prerequisites
+
+- Python 3.10 or newer
+- Git
+- Ubuntu/Linux or another compatible Python environment
+
+### Clone the repository
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-venv python3-pip git build-essential
+git clone https://github.com/BrandonWilliams-ML/agriml-applied-ml.git
 
-git clone https://github.com/<YOUR_GITHUB_USERNAME>/fieldsignal.git
-cd fieldsignal
+cd agriml-applied-ml
+```
 
+### Create a virtual environment
+
+```bash
 python3 -m venv .venv
+
 source .venv/bin/activate
+```
+
+### Install dependencies
+
+```bash
 python -m pip install --upgrade pip
+
 python -m pip install -e ".[dev]"
 ```
 
-The project uses a `src/` package layout and an editable install so the `fieldsignal` command and notebook imports resolve consistently.
+## Running the Experiment
 
-## Run the experiment
-
-From the repository root, with the virtual environment activated:
+Run the complete experiment from the repository root:
 
 ```bash
 fieldsignal
 ```
 
-Or run the module directly:
+Alternatively:
 
 ```bash
 python -m fieldsignal.train
 ```
 
-Optional arguments:
+Optional configuration:
 
 ```bash
 fieldsignal --seed 123 --splits 5 --output-dir artifacts
 ```
 
-The first run downloads the source CSV and caches it under `data/raw/`. Subsequent runs use the cached copy. An internet connection is therefore required for the first run unless you provide the source file at that path.
+The first execution downloads and caches the agricultural source dataset under `data/raw/`. Internet access is required for the initial download.
 
-## Explore the notebooks
+## Exploring the Notebooks
+
+Launch JupyterLab:
 
 ```bash
 jupyter lab
@@ -149,45 +254,59 @@ jupyter lab
 
 Run the notebooks in order:
 
-1. `notebooks/01_exploratory_analysis.ipynb` — source data, simulated population, missingness, response patterns, and exploratory plots.
-2. `notebooks/02_experiment_analysis.ipynb` — propensity estimation, weighting diagnostics, and cross-validated model comparisons.
+| Notebook | Description |
+|---|---|
+| `01_exploratory_analysis.ipynb` | Exploratory analysis of agricultural source data, simulated population, response patterns, and missingness |
+| `02_experiment_analysis.ipynb` | Propensity estimation, IPW diagnostics, covariate balance, and predictive model comparisons |
 
-## Tests
+## Running Tests
 
-Install the development dependencies, then run:
+Execute the automated test suite:
 
 ```bash
-pytest
+pytest -v
 ```
 
-The tests use a small in-memory fixture and do not need to download the source dataset.
+The current test suite contains six tests covering data simulation, model pipeline behavior, and propensity estimation.
 
-## Generated artifacts
+## Experimental Results and Visualizations
 
-The default output directory is `artifacts/`.
+The experiment generates the following outputs:
 
-| Artifact | Description |
+| Artifact | Purpose |
 |---|---|
-| `cv_metrics_summary.csv` | Mean and standard deviation of metrics by model and evaluation domain |
-| `fold_metrics.csv` | Fold-level ROC AUC, PR AUC, F1, precision, recall, Brier score, and log loss |
-| `diagnostics.json` | Response rate, propensity/weight ranges, ESS, and covariate balance summary |
-| `ipw_weights.csv` | Stabilized, trimmed weights indexed to respondent rows |
-| `diagnostic_plots.png` | Calibration curves on simulated nonrespondents and the IPW weight distribution |
+| `cv_metrics_summary.csv` | Cross-validation performance summaries |
+| `fold_metrics.csv` | Individual fold evaluation metrics |
+| `diagnostics.json` | Propensity, weighting, ESS, and covariate balance diagnostics |
+| `ipw_weights.csv` | Stabilized and trimmed respondent weights |
+| `diagnostic_plots.png` | Calibration and weighting diagnostic plots |
 
-## Assumptions and limitations
+See [RESULTS.md](RESULTS.md) for detailed metric comparisons and experimental interpretation.
 
-- **Semi-synthetic data:** only selected agronomic covariates come from the public source. Farmer characteristics, survey responses, adoption outcomes, and feedback are simulated.
-- **MAR is imposed by design:** real-world non-response may be missing not at random (MNAR). IPW based only on observed covariates cannot generally correct unobserved selection.
-- **Positivity/overlap matters:** groups need a non-zero chance of responding. Bounding propensities and trimming weights can stabilize estimates but do not prove overlap.
-- **Weight trimming trades variance for potential bias:** the thresholds are modeling choices and should be examined in sensitivity analyses.
-- **Oracle labels are unavailable in practice:** the nonrespondent outcomes are used only for simulation benchmarking and never for model fitting.
-- **Balance is not predictive superiority:** improved SMDs do not guarantee improved ROC AUC, PR AUC, calibration, or downstream decisions.
-- **No causal claim:** the experiment studies selection, weighting, and predictive evaluation. It does not estimate the causal effect of agricultural technology adoption.
+![FieldSignal experimental diagnostic plots](artifacts/diagnostic_plots.png)
 
-## Data source
+## Limitations and Assumptions
 
-The base covariates are loaded from the [Crop Recommendation dataset in the Harvestify repository](https://github.com/Gladiator07/Harvestify). The CSV is downloaded at runtime rather than committed to this repository. Review the upstream repository's license and dataset terms before redistributing the data.
+- **Semi-synthetic data:** Farmer characteristics, survey response, adoption outcomes, and feedback are simulated.
+- **MAR assumption:** The response mechanism is Missing At Random by construction. Real-world non-response may involve unobserved factors.
+- **Positivity:** IPW requires adequate response probability across relevant population groups.
+- **Weight trimming:** Reduces extreme weights but introduces a bias-variance trade-off.
+- **Oracle evaluation:** Nonrespondent outcomes are available only because the experiment is simulated.
+- **Predictive performance:** Improved covariate balance does not guarantee improved predictive performance.
+- **Causal inference:** This project does not establish causal effects of agricultural adoption.
+
+## Data Source
+
+Agricultural covariates are obtained from the [Crop Recommendation dataset](https://github.com/Gladiator07/Harvestify).
+
+The source CSV is downloaded at runtime and is not included in this repository. Refer to the upstream repository for dataset licensing and usage terms.
 
 ## License
 
 This project is released under the MIT License. See [LICENSE](LICENSE).
+
+---
+
+**Author:** [BrandonWilliams-ML](https://github.com/BrandonWilliams-ML)
+
+**Repository:** [agriml-applied-ml](https://github.com/BrandonWilliams-ML/agriml-applied-ml)
