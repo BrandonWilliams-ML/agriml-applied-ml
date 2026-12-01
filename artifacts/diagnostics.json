@@ -1,0 +1,14 @@
+{
+  "response_rate": 0.32181818181818184,
+  "raw_weight_min": 0.3984985447627907,
+  "raw_weight_max": 3.0823666746049803,
+  "trimmed_weight_min": 0.43811998426736376,
+  "trimmed_weight_max": 2.5448058207162445,
+  "effective_sample_size": 570.9877205036779,
+  "respondent_count": 708,
+  "ess_ratio": 0.8064798312198841,
+  "max_abs_smd_before": 0.5030402499801796,
+  "max_abs_smd_after": 0.09620143071285941,
+  "propensity_min": 0.09643562845189661,
+  "propensity_max": 0.8075768056060194
+}
