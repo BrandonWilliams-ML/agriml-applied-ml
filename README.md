@@ -1,4 +1,4 @@
-### An Applied Machine Learning Study of Survey Selection Bias and Population-Level Prediction
+# Survey Selection Bias and Population-Level Prediction
 
 This project investigates how survey non-response introduces selection bias into predictive modeling and whether inverse probability weighting (IPW) can improve the representation of an underlying population.
 
